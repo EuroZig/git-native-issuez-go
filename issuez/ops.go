@@ -302,8 +302,16 @@ func (e *Edit) SetLocked(locked bool, reason string) *Edit {
 	return e.add(op{verb: VerbSet, target: uint32(FieldLocked), num: b2i(locked), str: reason})
 }
 
-// SetRef sets the branch or tag the issue is about (X-Ref); "" clears it.
+// SetRef sets the branch or tag the issue is about (X-Ref), the only one;
+// "" clears them all.
 func (e *Edit) SetRef(ref string) *Edit { return e.optional(FieldRef, ref) }
+
+// AddRef adds a branch or tag it is about as well (X-Refs). With several,
+// none may contain a comma.
+func (e *Edit) AddRef(ref string) *Edit { return e.str(VerbAdd, FieldRef, ref) }
+
+// RemoveRef takes a branch or tag off (updates only).
+func (e *Edit) RemoveRef(ref string) *Edit { return e.str(VerbRemove, FieldRef, ref) }
 
 // SetRank sets the issue's key in your order (X-Rank): 0-9 and a-z, not
 // ending in 0; "" takes it out of the order. Rather than a key,
@@ -429,7 +437,9 @@ func (e *Edit) SetOriginal(author, id string) *Edit {
 // SetProviderID records the issue's number on a forge, a Provider-ID
 // ("forgejo:git.example.com/o/r#12"): on Create on the root; alone in an
 // Update, a "Record export to <forge> #12" commit. How a host numbers its
-// issues (PushPolicy.HostRepository, PushVerdict.NeedsNumber).
+// issues (PushPolicy.HostRepository, PushVerdict.NeedsNumber). A github:,
+// gitea: or forgejo: ID must name a repository and a number; another
+// tracker's ("gitlab:group/app#3") is written as given.
 func (e *Edit) SetProviderID(id string) *Edit {
 	return e.add(op{verb: VerbSet, target: targetProviderID, str: id})
 }
@@ -491,12 +501,19 @@ func (m *MilestoneEdit) SetDescription(s string) *MilestoneEdit {
 // SetDueDate sets the due date; the zero Date clears it.
 func (m *MilestoneEdit) SetDueDate(d Date) *MilestoneEdit { m.e.SetDueDate(d); return m }
 
-// SetStatus completes (a GUARD problem while issues are open), retires or
+// SetStatus completes (a GUARD problem while issues or blockers are open), retires or
 // reopens the milestone.
 func (m *MilestoneEdit) SetStatus(s MilestoneStatus) *MilestoneEdit {
 	m.e.num(VerbSet, FieldMilestoneStatus, int64(s))
 	return m
 }
+
+// AddBlocker adds a milestone (full UUID) to reach first. A loop, the
+// milestone itself or a missing one is a GUARD problem.
+func (m *MilestoneEdit) AddBlocker(id string) *MilestoneEdit { m.e.AddBlocker(id); return m }
+
+// RemoveBlocker takes a blocker off (updates only).
+func (m *MilestoneEdit) RemoveBlocker(id string) *MilestoneEdit { m.e.RemoveBlocker(id); return m }
 
 // SetSubject is Edit.SetSubject.
 func (m *MilestoneEdit) SetSubject(s string) *MilestoneEdit { m.e.SetSubject(s); return m }
